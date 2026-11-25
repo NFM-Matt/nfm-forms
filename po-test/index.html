@@ -116,6 +116,20 @@
   .role.on{border-color:var(--navy);background:var(--navy);color:#fff}
   .role.on small{color:rgba(255,255,255,.75)}
 
+  /* ---------- purchase type chips ---------- */
+  .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .chip{
+    border:1.5px solid var(--line);background:#fff;border-radius:9px;
+    padding:13px 8px;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;text-align:center;
+  }
+  .chip.on{border-color:var(--navy);background:var(--navy);color:#fff}
+  .chips.bad .chip{border-color:var(--crimson)}
+  .check{
+    display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;
+    color:var(--ink);cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500;
+  }
+  .check input{width:22px;height:22px;margin:0;padding:0;accent-color:var(--navy);flex:none}
+
   /* ---------- fields ---------- */
   label{display:block;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
   label .opt{text-transform:none;letter-spacing:0;font-weight:400}
@@ -206,7 +220,7 @@
     <div id="roleWrap">
       <label>I am a</label>
       <div class="roles">
-        <button type="button" class="role" id="roleTech" data-role="tech">Mobile tech<small>One branch</small></button>
+        <button type="button" class="role" id="roleTech" data-role="tech">Mobile Tech<small>One branch</small></button>
         <button type="button" class="role" id="roleMgr" data-role="manager">Manager<small>Several branches</small></button>
       </div>
       <div class="err" id="roleErr">Pick one to continue.</div>
@@ -274,30 +288,30 @@
     <div class="card">
       <h2>Fill in before saving</h2>
 
-      <label for="dateInput">Invoice date</label>
-      <input id="dateInput" type="date">
-      <div class="err" id="dateErr">Enter the invoice date.</div>
+      <label>Purchase type <span class="opt">(pick all that apply)</span></label>
+      <div class="chips" id="typeChips">
+        <button type="button" class="chip" data-type="Parts">Parts</button>
+        <button type="button" class="chip" data-type="Shop Supplies">Shop Supplies</button>
+        <button type="button" class="chip" data-type="Tools">Tools</button>
+        <button type="button" class="chip" data-type="Sublet">Sublet</button>
+      </div>
+      <div class="err" id="typeErr">Pick at least one purchase type.</div>
 
-      <label for="roInput">RO number</label>
-      <input id="roInput" class="mono" type="text" inputmode="numeric" placeholder="123456" autocomplete="off">
-      <div class="err" id="roErr">Enter the RO number.</div>
+      <div id="roWrap">
+        <label for="roInput" id="roLabel">RO number</label>
+        <input id="roInput" class="mono" type="text" inputmode="numeric" placeholder="123456" autocomplete="off">
+        <div class="err" id="roErr">Enter the RO number, or check No RO Yet.</div>
+      </div>
+      <label class="check hidden" id="noRoWrap"><input type="checkbox" id="noRoInput"> No RO Yet</label>
 
-      <label for="typeInput">Purchase type</label>
-      <select id="typeInput">
-        <option value="">Select one</option>
-        <option value="Parts">Parts</option>
-        <option value="Shop Supplies">Shop Supplies</option>
-        <option value="Tools">Tools</option>
-        <option value="Sublet">Sublet</option>
-        <option value="Combo">Combo</option>
-      </select>
-      <div class="hint">Combo means any combination of two or more, such as Parts plus Shop Supplies.</div>
-      <div class="err" id="typeErr">Pick a purchase type.</div>
+      <div id="custWrap" class="hidden">
+        <label for="custInput">Customer name</label>
+        <input id="custInput" type="text" placeholder="Customer name" autocomplete="off" autocapitalize="words">
+        <div class="err" id="custErr">Enter the customer name.</div>
 
-      <div id="comboWrap" class="hidden">
-        <label for="comboInput">What was in the combo</label>
-        <input id="comboInput" type="text" placeholder="Parts + Shop Supplies" autocomplete="off">
-        <div class="err" id="comboErr">List what was included.</div>
+        <label for="unitInput">Unit # or last 6 of VIN</label>
+        <input id="unitInput" class="mono" type="text" placeholder="Unit # or last 6 of VIN" autocomplete="off" autocapitalize="characters">
+        <div class="err" id="unitErr">Enter the unit number or the last 6 of the VIN.</div>
       </div>
 
       <label for="venInput">Vendor</label>
@@ -307,6 +321,10 @@
       <label for="acctInput">Vendor account number <span class="opt">(if known)</span></label>
       <input id="acctInput" class="mono" type="text" placeholder="Optional" autocomplete="off">
       <div class="hint">NAPA account for Mobile: <button type="button" class="linkbtn" id="napaBtn">89626</button> (tap to fill)</div>
+
+      <label for="dateInput">Invoice date</label>
+      <input id="dateInput" type="date">
+      <div class="err" id="dateErr">Enter the invoice date.</div>
 
       <label for="amtInput">Amount</label>
       <input id="amtInput" class="mono" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off">
@@ -867,7 +885,7 @@
       var sub = document.createElement("div");
       sub.className = "sub";
       if(r.status === "saved"){
-        sub.textContent = r.type + "  ·  " + r.vendor + "  ·  $" + r.amount;
+        sub.textContent = typeText(r) + "  ·  " + r.vendor + "  ·  $" + r.amount;
       }else if(r.status === "void"){
         sub.textContent = "Voided";
       }else{
@@ -911,25 +929,74 @@
   });
 
   /* ---------------- detail ---------------- */
-  var FIELDS = ["dateInput","roInput","typeInput","venInput","amtInput","comboInput"];
+  var FIELDS = ["dateInput","roInput","venInput","amtInput","custInput","unitInput"];
+  var TYPE_ORDER = ["Parts","Shop Supplies","Tools","Sublet"];
+  var NEEDS_RO = {"Parts": true, "Sublet": true};
 
-  function syncCombo(){
-    var on = $("typeInput").value === "Combo";
-    $("comboWrap").classList.toggle("hidden", !on);
-    if(!on){
-      $("comboInput").classList.remove("bad");
-      $("comboErr").classList.remove("show");
-    }
+  function pickedTypes(){
+    var out = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#typeChips .chip.on"), function(c){
+      out.push(c.getAttribute("data-type"));
+    });
+    return TYPE_ORDER.filter(function(t){ return out.indexOf(t) > -1; });
   }
-  $("typeInput").addEventListener("change", syncCombo);
+  function setTypes(list){
+    Array.prototype.forEach.call(document.querySelectorAll("#typeChips .chip"), function(c){
+      c.classList.toggle("on", (list || []).indexOf(c.getAttribute("data-type")) > -1);
+    });
+  }
+  function roRequired(types){
+    return (types || pickedTypes()).some(function(t){ return NEEDS_RO[t]; });
+  }
+  function clearErr(id){
+    $(id).classList.remove("bad");
+    var e = $(id.replace("Input","Err"));
+    if(e) e.classList.remove("show");
+  }
+  // Show RO, "No RO yet" and customer/unit according to what's picked
+  function syncType(){
+    var need = roRequired();
+    var noRo = need && $("noRoInput").checked;
+    $("noRoWrap").classList.toggle("hidden", !need);
+    $("roWrap").classList.toggle("hidden", noRo);
+    $("custWrap").classList.toggle("hidden", !noRo);
+    $("roLabel").innerHTML = need ? "RO number" : 'RO number <span class="opt">(optional)</span>';
+    if(!need){ clearErr("roInput"); }
+    if(!noRo){ clearErr("custInput"); clearErr("unitInput"); }
+    if(noRo){ clearErr("roInput"); }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#typeChips .chip"), function(c){
+    c.addEventListener("click", function(){
+      c.classList.toggle("on");
+      $("typeChips").classList.remove("bad");
+      $("typeErr").classList.remove("show");
+      syncType();
+    });
+  });
+  $("noRoInput").addEventListener("change", syncType);
+
+  // Old records stored one type plus free-text combo; new ones store a list
+  function typesOf(r){
+    if(Array.isArray(r.types)) return r.types;
+    if(r.type && r.type !== "Combo") return [r.type];
+    return [];
+  }
+  function typeText(r){
+    if(Array.isArray(r.types) && r.types.length) return r.types.join(" + ");
+    return (r.type || "") + (r.combo ? "  (" + r.combo + ")" : "");
+  }
 
   function openDetail(r){
     $("poNum").textContent = r.po;
     $("dateInput").value = r.invoiceDate || todayISO();
     $("roInput").value = r.ro || "";
-    $("typeInput").value = r.type || "";
-    $("comboInput").value = r.combo || "";
-    syncCombo();
+    setTypes(typesOf(r));
+    $("noRoInput").checked = !!r.noRo;
+    $("custInput").value = r.customer || "";
+    $("unitInput").value = r.unit || "";
+    $("typeChips").classList.remove("bad");
+    $("typeErr").classList.remove("show");
+    syncType();
     $("venInput").value = r.vendor || "";
     $("acctInput").value = r.account || "";
     $("amtInput").value = r.amount || "";
@@ -992,25 +1059,33 @@
 
   $("saveBtn").addEventListener("click", function(){
     var dt  = $("dateInput").value;
-    var ro  = ($("roInput").value||"").trim();
-    var typ = $("typeInput").value;
+    var types = pickedTypes();
+    var need = roRequired(types);
+    var noRo = need && $("noRoInput").checked;
+    var ro  = noRo ? "" : ($("roInput").value||"").trim();
+    var cust = noRo ? ($("custInput").value||"").replace(/\s+/g," ").trim() : "";
+    var unit = noRo ? ($("unitInput").value||"").trim().toUpperCase() : "";
     var ven = ($("venInput").value||"").trim();
     var amt = money($("amtInput").value);
     var bad = false;
 
-    if(!dt){ flag("dateInput"); bad = true; }
-    if(!ro){ flag("roInput"); bad = true; }
-    if(!typ){ flag("typeInput"); bad = true; }
-    var combo = ($("comboInput").value||"").trim();
-    if(typ === "Combo" && !combo){ flag("comboInput"); bad = true; }
+    if(!types.length){ $("typeChips").classList.add("bad"); $("typeErr").classList.add("show"); bad = true; }
+    if(need && !noRo && !ro){ flag("roInput"); bad = true; }
+    if(noRo && !cust){ flag("custInput"); bad = true; }
+    if(noRo && !unit){ flag("unitInput"); bad = true; }
     if(!ven){ flag("venInput"); bad = true; }
+    if(!dt){ flag("dateInput"); bad = true; }
     if(amt === null){ flag("amtInput"); bad = true; }
     if(bad){ toast("Fill in the missing fields"); return; }
 
     current.invoiceDate = dt;
+    current.types = types;
+    current.type = types.join(" + ");
+    current.combo = "";
     current.ro = ro;
-    current.type = typ;
-    current.combo = (typ === "Combo") ? combo : "";
+    current.noRo = noRo;
+    current.customer = cust;
+    current.unit = unit;
     current.vendor = ven;
     current.account = ($("acctInput").value||"").trim();
     current.amount = amt;
@@ -1064,27 +1139,34 @@
       doc.setDrawColor(220,224,232);
       doc.line(L, 198, W-L, 198);
 
+      var rows = [["Branch", "MB-" + recBranch(r)]];
+      if(r.pulledBy) rows.push(["Pulled by", r.pulledBy]);
+      rows.push(["Purchase type", typeText(r)]);
+      if(r.noRo){
+        rows.push(["RO number", "Not created yet"]);
+        rows.push(["Customer name", r.customer]);
+        rows.push(["Unit # or last 6 of VIN", r.unit]);
+      }else if(r.ro){
+        rows.push(["RO number", r.ro]);
+      }
+      rows.push(["Vendor", r.vendor]);
+      if(r.account) rows.push(["Vendor account number", r.account]);
+      rows.push(["Invoice date", prettyISO(r.invoiceDate)]);
+      rows.push(["Amount", "$" + r.amount]);
+
       var y = 234;
-      function field(label, value){
+      var step = rows.length > 8 ? 46 : 56;     // tighten up so long POs stay on one page
+      rows.forEach(function(f){
         doc.setFont("helvetica","normal"); doc.setFontSize(9);
         doc.setTextColor(106,115,133);
-        doc.text(String(label).toUpperCase(), L, y);
+        doc.text(String(f[0]).toUpperCase(), L, y);
         doc.setFont("helvetica","bold"); doc.setFontSize(14);
         doc.setTextColor(21,25,34);
-        doc.text(String(value), L, y + 19);
+        doc.text(String(f[1] == null ? "" : f[1]), L, y + 19);
         doc.setDrawColor(236,238,242);
         doc.line(L, y + 32, W-L, y + 32);
-        y += 56;
-      }
-
-      field("Branch", "MB-" + recBranch(r));
-      if(r.pulledBy) field("Pulled by", r.pulledBy);
-      field("Invoice date", prettyISO(r.invoiceDate));
-      field("RO number", r.ro);
-      field("Purchase type", r.type + (r.combo ? "  (" + r.combo + ")" : ""));
-      field("Vendor", r.vendor);
-      if(r.account) field("Vendor account number", r.account);
-      field("Amount", "$" + r.amount);
+        y += step;
+      });
 
       doc.setFont("helvetica","normal"); doc.setFontSize(9);
       doc.setTextColor(106,115,133);
