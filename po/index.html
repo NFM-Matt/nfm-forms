@@ -48,7 +48,7 @@
   .who{
     font-family:var(--mono);font-size:14px;background:rgba(255,255,255,.12);
     border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:999px;
-    padding:7px 12px;cursor:pointer;white-space:nowrap;
+    padding:7px 12px;cursor:pointer;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis;
   }
   .who:active{background:rgba(255,255,255,.2)}
 
@@ -93,6 +93,7 @@
     display:block;width:100%;border:0;border-radius:10px;
     padding:17px 16px;font-size:17px;font-weight:600;cursor:pointer;margin-top:12px;
   }
+  .btn[disabled]{opacity:.6;cursor:default}
   .btn-primary{background:var(--crimson);color:#fff}
   .btn-primary:active{background:#8A1526}
   .btn-navy{background:var(--navy);color:#fff}
@@ -104,6 +105,40 @@
     text-decoration:underline;padding:12px;width:100%;cursor:pointer;margin-top:4px;
   }
   :focus-visible{outline:3px solid var(--crimson);outline-offset:2px}
+
+  /* ---------- role picker ---------- */
+  .roles{display:flex;gap:10px;margin-top:6px}
+  .role{
+    flex:1;border:1.5px solid var(--line);background:#fff;border-radius:10px;
+    padding:14px 10px;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;text-align:center;
+  }
+  .role small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:3px}
+  .role.on{border-color:var(--navy);background:var(--navy);color:#fff}
+  .role.on small{color:rgba(255,255,255,.75)}
+
+  /* ---------- purchase type chips ---------- */
+  .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .chip{
+    border:1.5px solid var(--line);background:#fff;border-radius:9px;
+    padding:13px 8px;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;text-align:center;
+  }
+  .chip.on{border-color:var(--navy);background:var(--navy);color:#fff}
+  .chips.bad .chip{border-color:var(--crimson)}
+  .check{
+    display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;
+    color:var(--ink);cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500;
+  }
+  .check input{width:22px;height:22px;margin:0;padding:0;accent-color:var(--navy);flex:none}
+
+  /* ---------- saved PO, view only ---------- */
+  #detail.viewing input:disabled,
+  #detail.viewing select:disabled{
+    background:var(--paper);color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1;
+  }
+  #detail.viewing .chip:disabled{opacity:1;cursor:default}
+  #detail.viewing .chip:disabled:not(.on){color:var(--muted);background:var(--paper)}
+  #detail.viewing .edit-only{display:none}
+  .row .info{cursor:pointer}
 
   /* ---------- fields ---------- */
   label{display:block;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
@@ -159,11 +194,14 @@
     background:#FCF3E3;border:1px solid #EBD9B4;border-radius:9px;
     padding:12px 13px;font-size:14px;color:#6B4A0B;margin-top:14px;line-height:1.45;
   }
+  .status{font-size:13px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.4}
+  .status b{color:var(--ink);font-weight:600}
+  .status.warn b{color:var(--amber)}
   .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:26px;line-height:1.6}
   .hidden{display:none!important}
   .toast{
-    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(90px);
-    background:var(--ink);color:#fff;padding:13px 22px;border-radius:999px;font-size:15px;
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(120px);
+    background:var(--ink);color:#fff;padding:13px 22px;border-radius:18px;font-size:15px;
     transition:transform .22s ease;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.28);max-width:90%;text-align:center;
   }
   .toast.show{transform:translateX(-50%) translateY(0)}
@@ -179,40 +217,67 @@
   </div>
 </header>
 <div class="lastbar hidden" id="lastBar">
-  <div class="in"><span class="k">Last PO issued</span><span class="v" id="lastVal">--</span></div>
+  <div class="in"><span class="k" id="lastKey">Last PO Issued</span><span class="v" id="lastVal">--</span></div>
 </div>
 
 <div class="wrap">
 
   <!-- ============ SETUP ============ -->
   <section id="setup" class="card hidden">
-    <h2>One-time setup</h2>
-    <p style="margin:0;font-size:15px;color:var(--muted)">This saves on your phone. You only do it once.</p>
+    <h2 id="setupTitle">One-Time Setup</h2>
+    <p id="setupIntro" style="margin:0;font-size:15px;color:var(--muted)">This saves on your phone. You only do it once.</p>
 
-    <label for="brInput">Branch ID</label>
-    <input id="brInput" class="mono" type="text" placeholder="MB-002" maxlength="12" autocomplete="off" autocapitalize="characters">
-    <div class="err" id="brErr">Enter your branch ID, for example MB-002.</div>
-    <div class="hint">Type it any way you like. MB-002, 002 and 2 all come out the same. Your PO numbers use just the branch digits, so this one gives 002-1.</div>
-
-    <label for="lastInput">Last PO number used <span class="opt">(if any)</span></label>
-    <input id="lastInput" class="mono" type="text" inputmode="numeric" placeholder="Leave blank to start at 1" autocomplete="off">
-    <div class="hint">
-      A branch that has never used this leaves it blank and starts at 1.
-      If this phone was replaced or reset, ask your service advisor for the highest number you already used and enter it here.
+    <div id="roleWrap">
+      <label>I Am a</label>
+      <div class="roles">
+        <button type="button" class="role" id="roleTech" data-role="tech">Mobile Tech<small>One branch</small></button>
+        <button type="button" class="role" id="roleMgr" data-role="manager">Manager<small>Several branches</small></button>
+      </div>
+      <div class="err" id="roleErr">Pick one to continue.</div>
     </div>
 
-    <button class="btn btn-navy" id="brSave">Save and continue</button>
+    <div id="techFields" class="hidden">
+      <label for="brInput">Branch ID</label>
+      <input id="brInput" class="mono" type="text" placeholder="MB-002" maxlength="12" autocomplete="off" autocapitalize="characters">
+      <div class="err" id="brErr">Enter your branch ID, for example MB-002.</div>
+      <div class="hint">Type it any way you like. MB-002, 002 and 2 all come out the same. Your PO numbers use just the branch digits, so this one gives 002-1.</div>
+
+      <label for="lastInput">Last PO Number Used <span class="opt">(usually blank)</span></label>
+      <input id="lastInput" class="mono" type="text" inputmode="numeric" placeholder="Leave blank" autocomplete="off">
+      <div class="hint">
+        Leave this blank. The app picks up where your branch left off.
+        Only fill it in if you've been asked to.
+      </div>
+    </div>
+
+    <div id="mgrFields" class="hidden">
+      <label for="nameInput">Your Name</label>
+      <input id="nameInput" type="text" placeholder="First and last name" maxlength="60" autocomplete="name" autocapitalize="words">
+      <div class="err" id="nameErr">Enter your name.</div>
+      <div class="hint">Prints on every PO you pull, so it's clear who bought what. You'll type the branch each time you pull a number.</div>
+    </div>
+
+    <button class="btn btn-navy" id="setupSave">Save and continue</button>
+    <button class="btn btn-ghost hidden" id="setupCancel">Cancel</button>
+    <button class="btn-link hidden" id="resetBtn">Reset this phone for someone new</button>
   </section>
 
   <!-- ============ HOME ============ -->
   <section id="home" class="hidden">
+    <div id="mgrBranchWrap" class="card hidden" style="padding-top:4px">
+      <label for="mgrBranch">Branch for This PO</label>
+      <input id="mgrBranch" class="mono" type="text" placeholder="MB-002" maxlength="12" autocomplete="off" autocapitalize="characters">
+      <div class="err" id="mgrBranchErr">Enter the branch, for example MB-002.</div>
+    </div>
+
     <button class="btn btn-primary" id="genBtn" style="margin-top:16px;padding:22px 16px;font-size:19px">
-      Generate PO number
+      Generate PO Number
     </button>
     <p class="hint" style="text-align:center">Pull the number first, fill in the details after.</p>
+    <div class="status" id="poolStatus"></div>
 
     <div class="card">
-      <h2>Your PO numbers</h2>
+      <h2>Your PO Numbers</h2>
       <div id="histList"></div>
       <button class="btn-link hidden" id="showAll">Show older</button>
     </div>
@@ -231,54 +296,63 @@
     </div>
 
     <div class="card">
-      <h2>Fill in before saving</h2>
+      <h2 id="detailTitle">Fill In Before Saving</h2>
 
-      <label for="dateInput">Invoice date</label>
-      <input id="dateInput" type="date">
-      <div class="err" id="dateErr">Enter the invoice date.</div>
+      <label>Purchase Type <span class="opt">(pick all that apply)</span></label>
+      <div class="chips" id="typeChips">
+        <button type="button" class="chip" data-type="Parts">Parts</button>
+        <button type="button" class="chip" data-type="Shop Supplies">Shop Supplies</button>
+        <button type="button" class="chip" data-type="Tools">Tools</button>
+        <button type="button" class="chip" data-type="Sublet">Sublet</button>
+      </div>
+      <div class="err" id="typeErr">Pick at least one purchase type.</div>
+      <div class="hint hidden" id="oldTypeText"></div>
 
-      <label for="roInput">RO number</label>
-      <input id="roInput" class="mono" type="text" inputmode="numeric" placeholder="123456" autocomplete="off">
-      <div class="err" id="roErr">Enter the RO number.</div>
+      <div id="roWrap">
+        <label for="roInput" id="roLabel">RO Number</label>
+        <input id="roInput" class="mono" type="text" inputmode="numeric" placeholder="123456" autocomplete="off">
+        <div class="err" id="roErr">Enter the RO number, or check No RO Yet.</div>
 
-      <label for="typeInput">Purchase type</label>
-      <select id="typeInput">
-        <option value="">Select one</option>
-        <option value="Parts">Parts</option>
-        <option value="Shop Supplies">Shop Supplies</option>
-        <option value="Tools">Tools</option>
-        <option value="Sublet">Sublet</option>
-        <option value="Combo">Combo</option>
-      </select>
-      <div class="hint">Combo means any combination of two or more, such as Parts plus Shop Supplies.</div>
-      <div class="err" id="typeErr">Pick a purchase type.</div>
+        <label for="taskInput">Task # <span class="opt">(optional)</span></label>
+        <input id="taskInput" class="mono" type="text" placeholder="1" maxlength="40" autocomplete="off">
+        <div class="hint edit-only">List more than one task if needed, e.g. 2, 3</div>
+      </div>
+      <label class="check hidden" id="noRoWrap"><input type="checkbox" id="noRoInput"> No RO Yet</label>
 
-      <div id="comboWrap" class="hidden">
-        <label for="comboInput">What was in the combo</label>
-        <input id="comboInput" type="text" placeholder="Parts + Shop Supplies" autocomplete="off">
-        <div class="err" id="comboErr">List what was included.</div>
+      <div id="custWrap" class="hidden">
+        <label for="custInput">Customer Name</label>
+        <input id="custInput" type="text" placeholder="Customer name" autocomplete="off" autocapitalize="words">
+        <div class="err" id="custErr">Enter the customer name.</div>
+
+        <label for="unitInput">Unit # or Last 6 of VIN</label>
+        <input id="unitInput" class="mono" type="text" placeholder="Unit # or last 6 of VIN" autocomplete="off" autocapitalize="characters">
+        <div class="err" id="unitErr">Enter the unit number or the last 6 of the VIN.</div>
       </div>
 
       <label for="venInput">Vendor</label>
       <input id="venInput" type="text" placeholder="NAPA Greensboro" autocomplete="off">
       <div class="err" id="venErr">Enter the vendor.</div>
 
-      <label for="acctInput">Vendor account number <span class="opt">(if known)</span></label>
+      <label for="acctInput">Vendor Account Number <span class="opt">(if known)</span></label>
       <input id="acctInput" class="mono" type="text" placeholder="Optional" autocomplete="off">
-      <div class="hint">NAPA account for Mobile: <button type="button" class="linkbtn" id="napaBtn">89626</button> (tap to fill)</div>
+      <div class="hint edit-only">NAPA account for Mobile: <button type="button" class="linkbtn" id="napaBtn">89626</button> (tap to fill)</div>
+
+      <label for="dateInput">Invoice Date</label>
+      <input id="dateInput" type="date">
+      <div class="err" id="dateErr">Enter the invoice date.</div>
 
       <label for="amtInput">Amount</label>
       <input id="amtInput" class="mono" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off">
       <div class="err" id="amtErr">Enter the amount.</div>
 
-      <button class="btn btn-primary" id="saveBtn">Save and download PDF</button>
+      <button class="btn btn-primary" id="saveBtn">Save and Share PDF</button>
       <button class="btn btn-ghost" id="backBtn">Back</button>
       <button class="btn-link" id="voidBtn">Void this PO number</button>
     </div>
   </section>
 
   <div class="foot">
-    Numbers are stored on this phone.<br>Upload each PDF to your OneDrive PO folder.
+    PO numbers come from NFM's PO server and sync when you have signal.<br>Upload each PDF to your OneDrive PO folder.
   </div>
 </div>
 
@@ -289,31 +363,89 @@
 (function(){
   "use strict";
 
+  /* ---------------- server ---------------- */
+  var API_URL = window.NFM_PO_API ||
+    "https://nfm-mobile-po-gcctbqezd2bpabdc.eastus-01.azurewebsites.net/api/po/sync";
+  var API_KEY = "hePuerRK3DS-c1keD0hwq9ljEFfm-VYND-odSv-gIAX1AzFu_5jSNA==";
+  var RESERVE = 10;          // numbers each phone holds per branch for no-signal use
+  var TIMEOUT_MS = 8000;     // give up on the server after this and work offline
+
+  /* ---------------- storage keys ---------------- */
+  // The first four predate the server and are kept so existing phones carry over.
   var K_BR = "nfm_po_branch";
   var K_BRID = "nfm_po_branchid";
   var K_BASE = "nfm_po_baseline";
   var K_REC = "nfm_po_records";
+  var K_ROLE = "nfm_po_role";
+  var K_NAME = "nfm_po_name";
+  var K_DEV = "nfm_po_device";
+  var K_POOL = "nfm_po_pool";          // { "002": [61,62,...] } numbers held for no signal
+  var K_SYNCED = "nfm_po_synced";      // { "002": true } phone history already reported
+  var K_PEND = "nfm_po_pending";       // { "002": {used:[], offline:[]} } waiting to report
+  var K_SRV = "nfm_po_serverlast";     // { "002": 88 } highest number the server has given out
+  var K_MBR = "nfm_po_mgr_branch";     // last branch a manager typed
+  var ALL_KEYS = [K_BR,K_BRID,K_BASE,K_REC,K_ROLE,K_NAME,K_POOL,K_SYNCED,K_PEND,K_SRV,K_MBR];
 
-  var branch = null;
+  var role = null;        // "tech" | "manager"
+  var name = "";
+  var branch = null;      // tech's branch, "002"
   var branchId = null;
   var baseline = 0;
   var records = [];
+  var pool = {}, synced = {}, pending = {}, serverLast = {};
+  var device = "";
   var current = null;
   var showingAll = false;
+  var pickedRole = null;
+  var busy = false;
 
   function $(id){ return document.getElementById(id); }
 
-  /* ---------------- storage ---------------- */
+  function getJSON(k, dflt){
+    try{
+      var v = JSON.parse(localStorage.getItem(k) || "null");
+      return (v && typeof v === "object") ? v : dflt;
+    }catch(e){ return dflt; }
+  }
+  function setItem(k, v){
+    try{ localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); return true; }
+    catch(e){ toast("Storage is full or blocked"); return false; }
+  }
+
+  function makeId(){
+    if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var s = "";
+    for(var i=0;i<4;i++) s += Math.random().toString(36).slice(2, 8);
+    return s.slice(0, 24);
+  }
+
+  /* ---------------- load / save ---------------- */
   function load(){
     try{ branch = localStorage.getItem(K_BR) || null; }catch(e){ branch = null; }
     branchId = branch ? ("MB-" + branch) : null;
     try{ baseline = parseInt(localStorage.getItem(K_BASE),10) || 0; }catch(e){ baseline = 0; }
-    try{ records = JSON.parse(localStorage.getItem(K_REC) || "[]"); }catch(e){ records = []; }
+    records = getJSON(K_REC, []);
     if(!Array.isArray(records)) records = [];
+    try{ role = localStorage.getItem(K_ROLE) || null; }catch(e){ role = null; }
+    if(!role && branch) role = "tech";                 // phones set up before the server
+    try{ name = localStorage.getItem(K_NAME) || ""; }catch(e){ name = ""; }
+    pool = getJSON(K_POOL, {});
+    synced = getJSON(K_SYNCED, {});
+    pending = getJSON(K_PEND, {});
+    serverLast = getJSON(K_SRV, {});
+    try{ device = localStorage.getItem(K_DEV) || ""; }catch(e){ device = ""; }
+    if(device.length < 8){ device = makeId(); setItem(K_DEV, device); }
   }
-  function persist(){
-    try{ localStorage.setItem(K_REC, JSON.stringify(records)); }
-    catch(e){ toast("Storage is full or blocked"); }
+  function persist(){ setItem(K_REC, records); }
+  function saveSync(){
+    setItem(K_POOL, pool); setItem(K_SYNCED, synced);
+    setItem(K_PEND, pending); setItem(K_SRV, serverLast);
+  }
+
+  function configured(){
+    if(role === "tech") return !!branch;
+    if(role === "manager") return !!name;
+    return false;
   }
 
   /* ---------------- dates ---------------- */
@@ -330,24 +462,156 @@
   }
 
   /* ---------------- numbering ---------------- */
-  function highestSeq(){
-    var top = baseline;
-    for(var i=0;i<records.length;i++){
-      if(records[i].seq > top) top = records[i].seq;
-    }
+  function normBranch(raw){
+    var entered = String(raw||"").trim().toUpperCase().replace(/\s+/g,"");
+    var m = entered.match(/(\d+)$/);
+    if(!m) return null;
+    var n = parseInt(m[1], 10);
+    if(!n || n > 99999) return null;
+    var s = String(n);
+    while(s.length < 3) s = "0" + s;
+    return s;
+  }
+  function recBranch(r){ return r.branch || String(r.po).split("-")[0]; }
+  function maxOf(arr){ var t = 0; (arr||[]).forEach(function(n){ if(n > t) t = n; }); return t; }
+
+  function highestLocal(b){
+    var top = (role === "tech" && b === branch) ? baseline : 0;
+    records.forEach(function(r){ if(recBranch(r) === b && r.seq > top) top = r.seq; });
     return top;
   }
-  function lastIssuedPO(){
-    var h = highestSeq();
-    return h > 0 ? branch + "-" + h : null;
+  function knownTop(b){
+    return Math.max(highestLocal(b), serverLast[b] || 0, maxOf(pool[b]));
   }
-  function issue(){
-    var seq = highestSeq() + 1;
+  function pend(b){
+    if(!pending[b]) pending[b] = {used:[], offline:[]};
+    return pending[b];
+  }
+  function pendingCount(){
+    var n = 0;
+    Object.keys(pending).forEach(function(b){
+      n += (pending[b].used||[]).length + (pending[b].offline||[]).length;
+    });
+    return n;
+  }
+  function knownBranches(){
+    if(role === "tech") return branch ? [branch] : [];
+    var set = {};
+    [pool, pending, serverLast].forEach(function(o){ Object.keys(o).forEach(function(b){ set[b] = 1; }); });
+    return Object.keys(set);
+  }
+  function without(list, sent){
+    var s = {}; (sent||[]).forEach(function(n){ s[n] = 1; });
+    return (list||[]).filter(function(n){ return !s[n]; });
+  }
+
+  /* ---------------- talking to the server ---------------- */
+  var inflight = {};
+
+  function sync(b){
+    if(inflight[b]) return inflight[b];
+    var have = (pool[b] || []).length;
+    var p = pend(b);
+    var firstSync = role === "tech" && !synced[b];
+    var body = {
+      branch: b,
+      device: device,
+      role: role,
+      who: role === "manager" ? name : "",
+      count: Math.max(0, RESERVE - have),
+      local_high: highestLocal(b),
+      first_sync: firstSync,
+      offline_issued: p.offline.slice(),
+      used: p.used.slice()
+    };
+    if(!body.count && !firstSync && !body.offline_issued.length && !body.used.length){
+      return Promise.resolve(true);
+    }
+
+    inflight[b] = new Promise(function(resolve){
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function(){ if(ctrl) ctrl.abort(); resolve(false); }, TIMEOUT_MS);
+      // text/plain keeps this a "simple" request, so weak signal doesn't
+      // have to survive an extra round trip before the real one
+      fetch(API_URL + "?code=" + encodeURIComponent(API_KEY), {
+        method: "POST",
+        headers: {"Content-Type": "text/plain;charset=UTF-8"},
+        body: JSON.stringify(body),
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function(res){
+        return res.ok ? res.json() : null;
+      }).then(function(data){
+        clearTimeout(timer);
+        if(!data || !data.ok){ resolve(false); return; }
+        var held = (pool[b] || []).concat(data.numbers || []);
+        var seen = {};
+        records.forEach(function(r){ if(recBranch(r) === b) seen[r.seq] = 1; });   // never hold a number already on this phone
+        pool[b] = held.filter(function(n){ if(seen[n]) return false; seen[n] = 1; return true; })
+                      .sort(function(x,y){ return x - y; });
+        var q = pend(b);
+        q.used = without(q.used, body.used);
+        q.offline = without(q.offline, body.offline_issued);
+        if(firstSync) synced[b] = true;
+        serverLast[b] = Math.max(serverLast[b] || 0, data.server_last || 0, maxOf(data.numbers));
+        saveSync();
+        paintStatus();
+        resolve(true);
+      }).catch(function(){
+        clearTimeout(timer);
+        resolve(false);
+      });
+    }).then(function(ok){
+      delete inflight[b];
+      return ok;
+    });
+    return inflight[b];
+  }
+
+  function syncAll(){
+    if(!configured()) return;
+    knownBranches().forEach(function(b){ sync(b); });
+  }
+
+  // Returns {seq, source} or null when a number can't be issued.
+  function takeNumber(b){
+    function fromPool(){
+      var held = pool[b] || [];
+      if(!held.length) return null;
+      var seq = held.shift();
+      pool[b] = held;
+      pend(b).used.push(seq);
+      saveSync();
+      sync(b);                                   // top back up in the background
+      return {seq: seq, source: "server"};
+    }
+    var got = fromPool();
+    if(got) return Promise.resolve(got);
+
+    return sync(b).then(function(){
+      var again = fromPool();
+      if(again) return again;
+
+      // No signal and nothing held for this branch
+      if(role === "manager" && !serverLast[b]){
+        return null;                             // first PO at a new branch needs signal
+      }
+      var seq = knownTop(b) + 1;
+      pend(b).offline.push(seq);
+      serverLast[b] = Math.max(serverLast[b] || 0, seq);
+      saveSync();
+      return {seq: seq, source: "offline"};
+    });
+  }
+
+  function issue(b, got){
     var rec = {
-      id: "s" + seq,
-      po: branch + "-" + seq,
-      seq: seq,
-      branchId: branchId || branch,
+      id: b + "-" + got.seq + "-" + Date.now(),
+      po: b + "-" + got.seq,
+      seq: got.seq,
+      branch: b,
+      branchId: "MB-" + b,
+      pulledBy: role === "manager" ? name : "",
+      source: got.source,
       invoiceDate: todayISO(),
       ro: "", type: "", combo: "", vendor: "", account: "", amount: "",
       status: "open",
@@ -359,50 +623,123 @@
   }
 
   /* ---------------- chrome ---------------- */
-  function show(name){
+  function show(which){
     ["setup","home","detail"].forEach(function(s){
-      $(s).classList.toggle("hidden", s !== name);
+      $(s).classList.toggle("hidden", s !== which);
     });
     window.scrollTo(0,0);
   }
-  function toast(msg){
+  function toast(msg, ms){
     var t = $("toast");
     t.textContent = msg;
     t.classList.add("show");
     clearTimeout(t._t);
-    t._t = setTimeout(function(){ t.classList.remove("show"); }, 2800);
+    t._t = setTimeout(function(){ t.classList.remove("show"); }, ms || 2800);
+  }
+  function newestRecord(){
+    var top = null;
+    records.forEach(function(r){ if(!top || String(r.created) > String(top.created)) top = r; });
+    return top;
   }
   function paintHeader(){
     var b = $("whoBtn");
-    if(branch){ b.textContent = branchId || branch; b.classList.remove("hidden"); }
+    var label = role === "manager" ? name : (branchId || branch);
+    if(configured() && label){ b.textContent = label; b.classList.remove("hidden"); }
     else{ b.classList.add("hidden"); }
 
-    var last = branch ? lastIssuedPO() : null;
+    var last = null;
+    if(role === "tech" && branch){
+      var h = highestLocal(branch);
+      last = h > 0 ? branch + "-" + h : null;
+      $("lastKey").textContent = "Last PO Issued";
+    }else if(role === "manager"){
+      var r = newestRecord();
+      last = r ? r.po : null;
+      $("lastKey").textContent = "Last PO You Pulled";
+    }
     $("lastVal").textContent = last || "None yet";
-    $("lastBar").classList.toggle("hidden", !branch);
+    $("lastBar").classList.toggle("hidden", !configured());
+  }
+  function paintStatus(){
+    var el = $("poolStatus");
+    if(!el || !configured()) return;
+    var waiting = pendingCount();
+    var html = "";
+    if(role === "tech"){
+      var held = (pool[branch] || []).length;
+      if(!synced[branch]){
+        html = "<b>Not connected to the PO server yet.</b> It will connect on its own when you have signal.";
+      }else{
+        html = "<b>" + held + "</b> number" + (held === 1 ? "" : "s") + " saved for no signal";
+      }
+    }else{
+      var parts = Object.keys(pool).sort().filter(function(b){ return (pool[b]||[]).length; })
+        .map(function(b){ return b + " (" + pool[b].length + ")"; });
+      html = parts.length
+        ? "Saved for no signal: <b>" + parts.join(" &middot; ") + "</b>"
+        : "Nothing saved for no signal yet. Your first PO at each branch needs signal.";
+    }
+    if(waiting){
+      html += "<br><b>" + waiting + "</b> waiting to sync";
+    }
+    el.innerHTML = html;
+    el.classList.toggle("warn", role === "tech" && !synced[branch]);
   }
   $("whoBtn").addEventListener("click", openSetup);
 
   /* ---------------- setup ---------------- */
+  function pickRole(r){
+    pickedRole = r;
+    $("roleTech").classList.toggle("on", r === "tech");
+    $("roleMgr").classList.toggle("on", r === "manager");
+    $("techFields").classList.toggle("hidden", r !== "tech");
+    $("mgrFields").classList.toggle("hidden", r !== "manager");
+    $("roleErr").classList.remove("show");
+  }
+  $("roleTech").addEventListener("click", function(){ pickRole("tech"); });
+  $("roleMgr").addEventListener("click", function(){ pickRole("manager"); });
+
   function openSetup(){
+    var isSet = configured();
+    $("setupTitle").textContent = isSet ? "Settings" : "One-Time Setup";
+    $("setupIntro").textContent = isSet
+      ? "Changes save on this phone."
+      : "This saves on your phone. You only do it once.";
+    $("roleWrap").classList.toggle("hidden", isSet);   // role changes go through Reset
+    pickRole(isSet ? role : null);
+
     $("brInput").value = branchId || "";
     $("lastInput").value = baseline ? String(baseline) : "";
-    $("brErr").classList.remove("show");
-    $("brInput").classList.remove("bad");
+    $("nameInput").value = name || "";
+    ["brErr","nameErr","roleErr"].forEach(function(id){ $(id).classList.remove("show"); });
+    ["brInput","nameInput"].forEach(function(id){ $(id).classList.remove("bad"); });
+
+    $("setupCancel").classList.toggle("hidden", !isSet);
+    $("resetBtn").classList.toggle("hidden", !isSet);
     show("setup");
-    setTimeout(function(){ if(!branch) $("brInput").focus(); }, 120);
   }
 
-  $("brSave").addEventListener("click", function(){
-    var entered = ($("brInput").value||"").trim().toUpperCase().replace(/\s+/g,"");
-    var digits = entered.match(/(\d+)$/);
-    if(!entered || !digits){
+  $("setupSave").addEventListener("click", function(){
+    if(!pickedRole){ $("roleErr").classList.add("show"); return; }
+
+    if(pickedRole === "manager"){
+      var nm = ($("nameInput").value || "").replace(/\s+/g," ").trim();
+      if(!nm){ $("nameErr").classList.add("show"); $("nameInput").classList.add("bad"); return; }
+      name = nm.slice(0, 60);
+      role = "manager";
+      setItem(K_ROLE, role);
+      setItem(K_NAME, name);
+      goHome();
+      syncAll();
+      return;
+    }
+
+    var num = normBranch($("brInput").value);
+    if(!num){
       $("brErr").classList.add("show");
       $("brInput").classList.add("bad");
       return;
     }
-    var num = String(parseInt(digits[1], 10) || 0);
-    while(num.length < 3) num = "0" + num;
 
     // accepts "142-37" or just "37"
     var raw = ($("lastInput").value||"").trim();
@@ -413,52 +750,134 @@
       if(isNaN(n) || n < 0) n = 0;
     }
 
-    var floor = highestSeq();
-    if(n && n < floor && records.length){
-      if(!confirm("You already have PO numbers up to " + branch + "-" + floor +
+    var floor = highestLocal(num);
+    if(n && n < floor){
+      if(!confirm("You already have PO numbers up to " + num + "-" + floor +
                   " on this phone.\n\nSetting the last used number lower could hand out a duplicate. Continue anyway?")){
         return;
       }
     }
 
+    var changedBase = (n !== baseline) || (num !== branch);
     branch = num;
     branchId = "MB-" + num;
     baseline = n;
-    try{
-      localStorage.setItem(K_BR, branch);
-      localStorage.setItem(K_BRID, branchId);
-      localStorage.setItem(K_BASE, String(baseline));
-    }catch(e){}
+    role = "tech";
+    setItem(K_ROLE, role);
+    setItem(K_BR, branch);
+    setItem(K_BRID, branchId);
+    setItem(K_BASE, String(baseline));
+    if(changedBase && n > 0){ delete synced[branch]; saveSync(); }   // report the new number
 
-    $("brInput").classList.remove("bad");
-    paintHeader();
     goHome();
+    syncAll();
   });
 
-  $("brInput").addEventListener("input", function(){
-    this.classList.remove("bad");
-    $("brErr").classList.remove("show");
+  $("setupCancel").addEventListener("click", goHome);
+
+  ["brInput","nameInput"].forEach(function(id){
+    $(id).addEventListener("input", function(){
+      this.classList.remove("bad");
+      $(id === "brInput" ? "brErr" : "nameErr").classList.remove("show");
+    });
+  });
+
+  $("resetBtn").addEventListener("click", function(){
+    var open = records.filter(function(r){ return r.status === "open"; }).length;
+    var msg = "Reset this phone?\n\nThis clears the " + (role === "manager" ? "name" : "branch") +
+              " and PO history on this phone so someone new can set it up. " +
+              "Numbers already issued stay on record with the PO server.";
+    if(open) msg += "\n\n" + open + " PO number" + (open === 1 ? " is" : "s are") + " still open with no details saved.";
+    if(!confirm(msg)) return;
+
+    var btn = $("resetBtn");
+    btn.disabled = true;
+    var syncs = knownBranches().map(function(b){ return sync(b); });
+    Promise.all(syncs).then(function(){
+      var left = pendingCount();
+      if(left && !confirm(left + " number" + (left === 1 ? " hasn't" : "s haven't") +
+                          " reached the PO server yet because there's no signal.\n\nReset anyway? " +
+                          "They will still be on the PDFs already saved.")){
+        btn.disabled = false;
+        return;
+      }
+      ALL_KEYS.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+      btn.disabled = false;
+      load();
+      pickedRole = null;
+      paintHeader();
+      openSetup();
+      toast("Phone reset. Ready for setup.");
+    });
   });
 
   /* ---------------- home ---------------- */
   function goHome(){
     paintHeader();
+    var mgr = role === "manager";
+    $("mgrBranchWrap").classList.toggle("hidden", !mgr);
+    if(mgr){
+      var lastB = "";
+      try{ lastB = localStorage.getItem(K_MBR) || ""; }catch(e){}
+      if(!$("mgrBranch").value) $("mgrBranch").value = lastB ? "MB-" + lastB : "";
+    }
     renderHistory();
+    paintStatus();
     show("home");
   }
 
+  $("mgrBranch").addEventListener("input", function(){
+    this.classList.remove("bad");
+    $("mgrBranchErr").classList.remove("show");
+  });
+
   $("genBtn").addEventListener("click", function(){
-    current = issue();
-    paintHeader();
-    openDetail(current);
-    toast("PO number issued");
+    if(busy) return;
+    var b = branch;
+    if(role === "manager"){
+      b = normBranch($("mgrBranch").value);
+      if(!b){
+        $("mgrBranch").classList.add("bad");
+        $("mgrBranchErr").classList.add("show");
+        $("mgrBranch").focus();
+        return;
+      }
+      $("mgrBranch").value = "MB-" + b;
+      setItem(K_MBR, b);
+    }
+
+    busy = true;
+    var btn = $("genBtn");
+    btn.disabled = true;
+    btn.textContent = "Getting a number…";
+
+    takeNumber(b).then(function(got){
+      busy = false;
+      btn.disabled = false;
+      btn.textContent = "Generate PO Number";
+      if(!got){
+        toast("No signal, and no numbers saved for MB-" + b +
+              " yet. Your first PO at a new branch needs signal.", 5000);
+        paintStatus();
+        return;
+      }
+      current = issue(b, got);
+      paintHeader();
+      openDetail(current);
+      toast(got.source === "offline"
+        ? "PO number issued with no signal. It will sync later."
+        : "PO number issued", got.source === "offline" ? 4000 : 2800);
+    });
   });
 
   function renderHistory(){
     var list = $("histList");
     list.innerHTML = "";
 
-    var sorted = records.slice().sort(function(a,b){ return b.seq - a.seq; });
+    var sorted = records.slice().sort(function(a,b){
+      var c = String(b.created || "").localeCompare(String(a.created || ""));
+      return c !== 0 ? c : b.seq - a.seq;
+    });
     var slice = showingAll ? sorted : sorted.slice(0, 8);
 
     if(!sorted.length){
@@ -481,7 +900,7 @@
       var sub = document.createElement("div");
       sub.className = "sub";
       if(r.status === "saved"){
-        sub.textContent = r.type + "  \u00B7  " + r.vendor + "  \u00B7  $" + r.amount;
+        sub.textContent = typeText(r) + "  ·  " + r.vendor + "  ·  $" + r.amount;
       }else if(r.status === "void"){
         sub.textContent = "Voided";
       }else{
@@ -491,6 +910,9 @@
       info.appendChild(po);
       info.appendChild(sub);
       row.appendChild(info);
+      if(r.status !== "void"){
+        info.addEventListener("click", function(){ current = r; openDetail(r); });
+      }
 
       var tag = document.createElement("span");
       if(r.status === "saved"){ tag.className = "tag done"; tag.textContent = "Saved"; }
@@ -506,8 +928,8 @@
       }else if(r.status === "saved"){
         var pdf = document.createElement("button");
         pdf.className = "mini";
-        pdf.textContent = "PDF";
-        pdf.addEventListener("click", function(){ makePDF(r); });
+        pdf.textContent = "Share";
+        pdf.addEventListener("click", function(){ sharePDF(r); });
         row.appendChild(pdf);
       }
 
@@ -525,25 +947,75 @@
   });
 
   /* ---------------- detail ---------------- */
-  var FIELDS = ["dateInput","roInput","typeInput","venInput","amtInput","comboInput"];
+  var FIELDS = ["dateInput","roInput","venInput","amtInput","custInput","unitInput"];
+  var TYPE_ORDER = ["Parts","Shop Supplies","Tools","Sublet"];
+  var NEEDS_RO = {"Parts": true, "Sublet": true};
 
-  function syncCombo(){
-    var on = $("typeInput").value === "Combo";
-    $("comboWrap").classList.toggle("hidden", !on);
-    if(!on){
-      $("comboInput").classList.remove("bad");
-      $("comboErr").classList.remove("show");
-    }
+  function pickedTypes(){
+    var out = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#typeChips .chip.on"), function(c){
+      out.push(c.getAttribute("data-type"));
+    });
+    return TYPE_ORDER.filter(function(t){ return out.indexOf(t) > -1; });
   }
-  $("typeInput").addEventListener("change", syncCombo);
+  function setTypes(list){
+    Array.prototype.forEach.call(document.querySelectorAll("#typeChips .chip"), function(c){
+      c.classList.toggle("on", (list || []).indexOf(c.getAttribute("data-type")) > -1);
+    });
+  }
+  function roRequired(types){
+    return (types || pickedTypes()).some(function(t){ return NEEDS_RO[t]; });
+  }
+  function clearErr(id){
+    $(id).classList.remove("bad");
+    var e = $(id.replace("Input","Err"));
+    if(e) e.classList.remove("show");
+  }
+  // Show RO, "No RO yet" and customer/unit according to what's picked
+  function syncType(){
+    var need = roRequired();
+    var noRo = need && $("noRoInput").checked;
+    $("noRoWrap").classList.toggle("hidden", !need);
+    $("roWrap").classList.toggle("hidden", noRo);
+    $("custWrap").classList.toggle("hidden", !noRo);
+    $("roLabel").innerHTML = need ? "RO Number" : 'RO Number <span class="opt">(optional)</span>';
+    if(!need){ clearErr("roInput"); }
+    if(!noRo){ clearErr("custInput"); clearErr("unitInput"); }
+    if(noRo){ clearErr("roInput"); }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#typeChips .chip"), function(c){
+    c.addEventListener("click", function(){
+      c.classList.toggle("on");
+      $("typeChips").classList.remove("bad");
+      $("typeErr").classList.remove("show");
+      syncType();
+    });
+  });
+  $("noRoInput").addEventListener("change", syncType);
+
+  // Old records stored one type plus free-text combo; new ones store a list
+  function typesOf(r){
+    if(Array.isArray(r.types)) return r.types;
+    if(r.type && r.type !== "Combo") return [r.type];
+    return [];
+  }
+  function typeText(r){
+    if(Array.isArray(r.types) && r.types.length) return r.types.join(" + ");
+    return (r.type || "") + (r.combo ? "  (" + r.combo + ")" : "");
+  }
 
   function openDetail(r){
     $("poNum").textContent = r.po;
     $("dateInput").value = r.invoiceDate || todayISO();
     $("roInput").value = r.ro || "";
-    $("typeInput").value = r.type || "";
-    $("comboInput").value = r.combo || "";
-    syncCombo();
+    $("taskInput").value = r.task || "";
+    setTypes(typesOf(r));
+    $("noRoInput").checked = !!r.noRo;
+    $("custInput").value = r.customer || "";
+    $("unitInput").value = r.unit || "";
+    $("typeChips").classList.remove("bad");
+    $("typeErr").classList.remove("show");
+    syncType();
     $("venInput").value = r.vendor || "";
     $("acctInput").value = r.account || "";
     $("amtInput").value = r.amount || "";
@@ -554,8 +1026,23 @@
       if(e) e.classList.remove("show");
     });
 
+    // A saved PO opens view only: it's already in Karmak, so nothing changes here
+    var viewing = r.status === "saved";
+    $("detail").classList.toggle("viewing", viewing);
+    Array.prototype.forEach.call(
+      document.querySelectorAll("#detail input, #detail select, #typeChips .chip, #napaBtn"),
+      function(el){ el.disabled = viewing; });
+    $("detailTitle").textContent = viewing ? "PO Details" : "Fill In Before Saving";
+    var oldText = viewing && !typesOf(r).length && r.type ? typeText(r) : "";
+    $("oldTypeText").textContent = oldText;
+    $("oldTypeText").classList.toggle("hidden", !oldText);
+    if(viewing){
+      // only show the "(optional)" RO label while filling in
+      $("roLabel").textContent = "RO Number";
+    }
+
     $("voidBtn").classList.toggle("hidden", r.status !== "open");
-    $("saveBtn").textContent = r.status === "saved" ? "Update and download PDF" : "Save and download PDF";
+    $("saveBtn").textContent = viewing ? "Share PDF" : "Save and Share PDF";
     show("detail");
   }
 
@@ -605,26 +1092,40 @@
   }
 
   $("saveBtn").addEventListener("click", function(){
+    // Saved PO opened from history: just bring the share sheet back up
+    if(current && current.status === "saved"){
+      sharePDF(current);
+      return;
+    }
     var dt  = $("dateInput").value;
-    var ro  = ($("roInput").value||"").trim();
-    var typ = $("typeInput").value;
+    var types = pickedTypes();
+    var need = roRequired(types);
+    var noRo = need && $("noRoInput").checked;
+    var ro  = noRo ? "" : ($("roInput").value||"").trim();
+    var cust = noRo ? ($("custInput").value||"").replace(/\s+/g," ").trim() : "";
+    var unit = noRo ? ($("unitInput").value||"").trim().toUpperCase() : "";
     var ven = ($("venInput").value||"").trim();
     var amt = money($("amtInput").value);
     var bad = false;
 
-    if(!dt){ flag("dateInput"); bad = true; }
-    if(!ro){ flag("roInput"); bad = true; }
-    if(!typ){ flag("typeInput"); bad = true; }
-    var combo = ($("comboInput").value||"").trim();
-    if(typ === "Combo" && !combo){ flag("comboInput"); bad = true; }
+    if(!types.length){ $("typeChips").classList.add("bad"); $("typeErr").classList.add("show"); bad = true; }
+    if(need && !noRo && !ro){ flag("roInput"); bad = true; }
+    if(noRo && !cust){ flag("custInput"); bad = true; }
+    if(noRo && !unit){ flag("unitInput"); bad = true; }
     if(!ven){ flag("venInput"); bad = true; }
+    if(!dt){ flag("dateInput"); bad = true; }
     if(amt === null){ flag("amtInput"); bad = true; }
     if(bad){ toast("Fill in the missing fields"); return; }
 
     current.invoiceDate = dt;
+    current.types = types;
+    current.type = types.join(" + ");
+    current.combo = "";
     current.ro = ro;
-    current.type = typ;
-    current.combo = (typ === "Combo") ? combo : "";
+    current.task = noRo ? "" : ($("taskInput").value||"").replace(/\s+/g," ").trim();
+    current.noRo = noRo;
+    current.customer = cust;
+    current.unit = unit;
     current.vendor = ven;
     current.account = ($("acctInput").value||"").trim();
     current.amount = amt;
@@ -632,7 +1133,9 @@
     current.saved = new Date().toISOString();
     persist();
 
-    makePDF(current);
+    // Nothing may be awaited between the tap and this call, or iOS
+    // won't open the share sheet. sharePDF builds the PDF synchronously.
+    sharePDF(current);
     goHome();
   });
 
@@ -647,64 +1150,108 @@
   });
 
   /* ---------------- pdf ---------------- */
-  function makePDF(r){
+  // PDF named "002-47 PO.pdf" so it sits next to the receipt scan "002-47"
+  function poFileName(r){ return r.po + " PO.pdf"; }
+
+  // Builds the PDF synchronously. Throws if something goes wrong.
+  function buildPDF(r){
+    var doc = new window.jspdf.jsPDF({unit:"pt", format:"letter"});
+    var W = doc.internal.pageSize.getWidth();
+    var L = 56;
+
+    doc.setFillColor(19,35,71);
+    doc.rect(0,0,W,86,"F");
+    doc.setFillColor(166,25,46);
+    doc.rect(0,86,W,5,"F");
+
+    doc.setTextColor(255,255,255);
+    doc.setFont("helvetica","bold"); doc.setFontSize(16);
+    doc.text("NATIONAL FLEET MANAGEMENT", L, 40);
+    doc.setFont("helvetica","normal"); doc.setFontSize(11);
+    doc.text("Mobile Department Purchase Order", L, 60);
+
+    doc.setFont("helvetica","normal"); doc.setFontSize(9);
+    doc.setTextColor(106,115,133);
+    doc.text("PURCHASE ORDER NUMBER", L, 138);
+    doc.setFont("courier","bold"); doc.setFontSize(30);
+    doc.setTextColor(21,25,34);
+    doc.text(r.po, L, 174);
+
+    doc.setDrawColor(220,224,232);
+    doc.line(L, 198, W-L, 198);
+
+    var rows = [["Branch", "MB-" + recBranch(r)]];
+    if(r.pulledBy) rows.push(["Pulled By", r.pulledBy]);
+    rows.push(["Purchase Type", typeText(r)]);
+    if(r.noRo){
+      rows.push(["RO Number", "Not created yet"]);
+      rows.push(["Customer Name", r.customer]);
+      rows.push(["Unit # or Last 6 of VIN", r.unit]);
+    }else{
+      if(r.ro) rows.push(["RO Number", r.ro]);
+      if(r.task) rows.push(["Task #", r.task]);
+    }
+    rows.push(["Vendor", r.vendor]);
+    if(r.account) rows.push(["Vendor Account Number", r.account]);
+    rows.push(["Invoice Date", prettyISO(r.invoiceDate)]);
+    rows.push(["Amount", "$" + r.amount]);
+
+    var y = 234;
+    var step = rows.length > 8 ? 46 : 56;     // tighten up so long POs stay on one page
+    rows.forEach(function(f){
+      doc.setFont("helvetica","normal"); doc.setFontSize(9);
+      doc.setTextColor(106,115,133);
+      doc.text(String(f[0]).toUpperCase(), L, y);
+      doc.setFont("helvetica","bold"); doc.setFontSize(14);
+      doc.setTextColor(21,25,34);
+      doc.text(String(f[1] == null ? "" : f[1]), L, y + 19);
+      doc.setDrawColor(236,238,242);
+      doc.line(L, y + 32, W-L, y + 32);
+      y += step;
+    });
+
+    doc.setFont("helvetica","normal"); doc.setFontSize(9);
+    doc.setTextColor(106,115,133);
+    doc.text("Issued " + prettyISO((r.created||"").slice(0,10)) + "  ·  forms.nfmgt.com", L, 706);
+
+    return doc;
+  }
+
+  // Must run straight from a button tap with nothing awaited before it:
+  // iOS only opens the share sheet while it still counts as the tap.
+  function sharePDF(r){
     if(!window.jspdf || !window.jspdf.jsPDF){
-      toast("Saved. Get the PDF when you have signal.");
+      toast("Saved. Tap Share on this PO once you have signal.", 4000);
       return;
     }
+    var doc;
+    try{ doc = buildPDF(r); }
+    catch(e){ toast("Saved. PDF could not be created."); return; }
+
+    var name = poFileName(r);
+    var file = null;
+    try{ file = new File([doc.output("blob")], name, {type: "application/pdf"}); }
+    catch(e){ file = null; }
+
+    // Files only, no title or text: iOS would otherwise save a text file next to the PDF
+    if(file && navigator.share && navigator.canShare && navigator.canShare({files: [file]})){
+      navigator.share({files: [file]}).then(function(){
+        toast("PDF shared");
+      }, function(err){
+        var why = err && err.name;
+        if(why === "AbortError") return;            // closed without saving; PO is already in history
+        if(why === "InvalidStateError"){
+          toast("A share screen is already open. Close it and tap Share again.", 4000);
+          return;
+        }
+        toast("Couldn't open the share screen. Tap Share on this PO to try again.", 4000);
+      });
+      return;
+    }
+
+    // Phone can't share files: download it the old way
     try{
-      var doc = new window.jspdf.jsPDF({unit:"pt", format:"letter"});
-      var W = doc.internal.pageSize.getWidth();
-      var L = 56;
-
-      doc.setFillColor(19,35,71);
-      doc.rect(0,0,W,86,"F");
-      doc.setFillColor(166,25,46);
-      doc.rect(0,86,W,5,"F");
-
-      doc.setTextColor(255,255,255);
-      doc.setFont("helvetica","bold"); doc.setFontSize(16);
-      doc.text("NATIONAL FLEET MANAGEMENT", L, 40);
-      doc.setFont("helvetica","normal"); doc.setFontSize(11);
-      doc.text("Mobile Department Purchase Order", L, 60);
-
-      doc.setTextColor(21,25,34);
-      doc.setFont("helvetica","normal"); doc.setFontSize(9);
-      doc.setTextColor(106,115,133);
-      doc.text("PURCHASE ORDER NUMBER", L, 138);
-      doc.setFont("courier","bold"); doc.setFontSize(30);
-      doc.setTextColor(21,25,34);
-      doc.text(r.po, L, 174);
-
-      doc.setDrawColor(220,224,232);
-      doc.line(L, 198, W-L, 198);
-
-      var y = 234;
-      function field(label, value){
-        doc.setFont("helvetica","normal"); doc.setFontSize(9);
-        doc.setTextColor(106,115,133);
-        doc.text(String(label).toUpperCase(), L, y);
-        doc.setFont("helvetica","bold"); doc.setFontSize(14);
-        doc.setTextColor(21,25,34);
-        doc.text(String(value), L, y + 19);
-        doc.setDrawColor(236,238,242);
-        doc.line(L, y + 32, W-L, y + 32);
-        y += 56;
-      }
-
-      field("Branch", "MB-" + String(r.po).split("-")[0]);
-      field("Invoice date", prettyISO(r.invoiceDate));
-      field("RO number", r.ro);
-      field("Purchase type", r.type + (r.combo ? "  (" + r.combo + ")" : ""));
-      field("Vendor", r.vendor);
-      if(r.account) field("Vendor account number", r.account);
-      field("Amount", "$" + r.amount);
-
-      doc.setFont("helvetica","normal"); doc.setFontSize(9);
-      doc.setTextColor(106,115,133);
-      doc.text("Issued " + prettyISO((r.created||"").slice(0,10)) + "  \u00B7  forms.nfmgt.com", L, 706);
-
-      doc.save(r.po + ".pdf");
+      doc.save(name);
       toast("PDF downloaded");
     }catch(e){
       toast("Saved. PDF could not be created.");
@@ -714,8 +1261,16 @@
   /* ---------------- boot ---------------- */
   load();
   paintHeader();
-  if(!branch){ openSetup(); }
-  else{ goHome(); }
+  if(!configured()){ openSetup(); }
+  else{ goHome(); syncAll(); }
+
+  window.addEventListener("online", syncAll);
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible") syncAll();
+  });
+  setInterval(function(){
+    if(document.visibilityState === "visible") syncAll();
+  }, 3 * 60 * 1000);
 })();
 </script>
 </body>
