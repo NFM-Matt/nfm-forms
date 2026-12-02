@@ -109,8 +109,9 @@
   /* ---------- role picker ---------- */
   .roles{display:flex;gap:10px;margin-top:6px}
   .role{
-    flex:1;border:1.5px solid var(--line);background:#fff;border-radius:10px;
-    padding:14px 10px;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;text-align:center;
+    flex:1 1 0;min-width:0;border:1.5px solid var(--line);background:#fff;border-radius:10px;
+    padding:13px 8px;font-size:15px;font-weight:600;line-height:1.25;color:var(--ink);cursor:pointer;
+    text-align:center;overflow-wrap:break-word;
   }
   .role small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:3px}
   .role.on{border-color:var(--navy);background:var(--navy);color:#fff}
@@ -231,7 +232,7 @@
       <label>I Am a</label>
       <div class="roles">
         <button type="button" class="role" id="roleTech" data-role="tech">Mobile Tech<small>One branch</small></button>
-        <button type="button" class="role" id="roleMgr" data-role="manager">Manager<small>Several branches</small></button>
+        <button type="button" class="role" id="roleMgr" data-role="manager">Manager/<br>Service Advisor<small>Several branches</small></button>
       </div>
       <div class="err" id="roleErr">Pick one to continue.</div>
     </div>
@@ -282,7 +283,7 @@
       <button class="btn-link hidden" id="showAll">Show older</button>
     </div>
 
-    <div class="note">
+    <div class="note" id="counterNote">
       Keep this page open at the counter. It works with no signal. PDFs need a connection the first time.
     </div>
   </section>
@@ -335,7 +336,7 @@
 
       <label for="acctInput">Vendor Account Number <span class="opt">(if known)</span></label>
       <input id="acctInput" class="mono" type="text" placeholder="Optional" autocomplete="off">
-      <div class="hint edit-only">NAPA account for Mobile: <button type="button" class="linkbtn" id="napaBtn">89626</button> (tap to fill)</div>
+      <div class="hint edit-only">NAPA account for Mobile: <button type="button" class="linkbtn" id="napaBtn">89626</button> <span id="napaHow">(tap to fill)</span></div>
 
       <label for="dateInput">Invoice Date</label>
       <input id="dateInput" type="date">
@@ -352,7 +353,7 @@
   </section>
 
   <div class="foot">
-    PO numbers come from NFM's PO server and sync when you have signal.<br>Upload each PDF to your OneDrive PO folder.
+    PO numbers come from NFM's PO server and sync when you have signal.<br><span id="footSave">Save each PDF to PO Uploads.</span>
   </div>
 </div>
 
@@ -367,8 +368,26 @@
   var API_URL = window.NFM_PO_API ||
     "https://nfm-mobile-po-gcctbqezd2bpabdc.eastus-01.azurewebsites.net/api/po/sync";
   var API_KEY = "hePuerRK3DS-c1keD0hwq9ljEFfm-VYND-odSv-gIAX1AzFu_5jSNA==";
-  var RESERVE = 10;          // numbers each phone holds per branch for no-signal use
+  // Numbers a phone holds per branch for no-signal use. A phone already holding more
+  // (from an older setting) keeps them and uses them up; it just stops topping up
+  // until it drops below these. The server allows up to 25.
+  var HOLD_TECH = 5;         // Mobile Tech phones
+  var HOLD_MANAGER = 3;      // Manager/Service Advisor role
   var TIMEOUT_MS = 8000;     // give up on the server after this and work offline
+
+  /* ---------------- phone/tablet or computer ---------------- */
+  // Phones and tablets get the share sheet. Computers get a Save As window.
+  // iPadOS reports itself as a Mac, so a "Mac" with a touch screen counts as a tablet.
+  // Windows touchscreen laptops still count as computers.
+  function isPhoneOrTablet(){
+    var ua = navigator.userAgent || "";
+    if(/iPhone|iPad|iPod|Android/i.test(ua)) return true;
+    if(/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1) return true;
+    if(navigator.userAgentData && navigator.userAgentData.mobile) return true;
+    return false;
+  }
+  var IS_COMPUTER = !isPhoneOrTablet();
+  var UPLOAD_FOLDER = "Mobile Dept - PO Uploads";
 
   /* ---------------- storage keys ---------------- */
   // The first four predate the server and are kept so existing phones carry over.
@@ -480,6 +499,7 @@
     records.forEach(function(r){ if(recBranch(r) === b && r.seq > top) top = r.seq; });
     return top;
   }
+  function holdTarget(){ return role === "manager" ? HOLD_MANAGER : HOLD_TECH; }
   function knownTop(b){
     return Math.max(highestLocal(b), serverLast[b] || 0, maxOf(pool[b]));
   }
@@ -518,7 +538,7 @@
       device: device,
       role: role,
       who: role === "manager" ? name : "",
-      count: Math.max(0, RESERVE - have),
+      count: Math.max(0, holdTarget() - have),
       local_high: highestLocal(b),
       first_sync: firstSync,
       offline_issued: p.offline.slice(),
@@ -702,9 +722,10 @@
   function openSetup(){
     var isSet = configured();
     $("setupTitle").textContent = isSet ? "Settings" : "One-Time Setup";
+    var where = IS_COMPUTER ? "this computer" : "your phone";
     $("setupIntro").textContent = isSet
-      ? "Changes save on this phone."
-      : "This saves on your phone. You only do it once.";
+      ? "Changes save on " + (IS_COMPUTER ? "this computer." : "this phone.")
+      : "This saves on " + where + ". You only do it once.";
     $("roleWrap").classList.toggle("hidden", isSet);   // role changes go through Reset
     pickRole(isSet ? role : null);
 
@@ -784,8 +805,9 @@
 
   $("resetBtn").addEventListener("click", function(){
     var open = records.filter(function(r){ return r.status === "open"; }).length;
-    var msg = "Reset this phone?\n\nThis clears the " + (role === "manager" ? "name" : "branch") +
-              " and PO history on this phone so someone new can set it up. " +
+    var thing = IS_COMPUTER ? "computer" : "phone";
+    var msg = "Reset this " + thing + "?\n\nThis clears the " + (role === "manager" ? "name" : "branch") +
+              " and PO history on this " + thing + " so someone new can set it up. " +
               "Numbers already issued stay on record with the PO server.";
     if(open) msg += "\n\n" + open + " PO number" + (open === 1 ? " is" : "s are") + " still open with no details saved.";
     if(!confirm(msg)) return;
@@ -807,7 +829,7 @@
       pickedRole = null;
       paintHeader();
       openSetup();
-      toast("Phone reset. Ready for setup.");
+      toast((IS_COMPUTER ? "Computer" : "Phone") + " reset. Ready for setup.");
     });
   });
 
@@ -881,7 +903,9 @@
     var slice = showingAll ? sorted : sorted.slice(0, 8);
 
     if(!sorted.length){
-      list.innerHTML = '<div class="empty">Nothing yet. Tap the button above when you get to the counter.</div>';
+      list.innerHTML = '<div class="empty">' + (IS_COMPUTER
+        ? "Nothing yet. Click the button above to pull a number."
+        : "Nothing yet. Tap the button above when you get to the counter.") + '</div>';
       $("showAll").classList.add("hidden");
       return;
     }
@@ -928,7 +952,7 @@
       }else if(r.status === "saved"){
         var pdf = document.createElement("button");
         pdf.className = "mini";
-        pdf.textContent = "Share";
+        pdf.textContent = IS_COMPUTER ? "Download" : "Share";
         pdf.addEventListener("click", function(){ sharePDF(r); });
         row.appendChild(pdf);
       }
@@ -1042,7 +1066,9 @@
     }
 
     $("voidBtn").classList.toggle("hidden", r.status !== "open");
-    $("saveBtn").textContent = viewing ? "Share PDF" : "Save and Share PDF";
+    $("saveBtn").textContent = viewing
+      ? (IS_COMPUTER ? "Download PDF" : "Share PDF")
+      : (IS_COMPUTER ? "Save and Download PDF" : "Save and Share PDF");
     show("detail");
   }
 
@@ -1218,10 +1244,13 @@
   }
 
   // Must run straight from a button tap with nothing awaited before it:
-  // iOS only opens the share sheet while it still counts as the tap.
+  // iOS only opens the share sheet (and Edge only opens Save As) while it
+  // still counts as the tap.
   function sharePDF(r){
     if(!window.jspdf || !window.jspdf.jsPDF){
-      toast("Saved. Tap Share on this PO once you have signal.", 4000);
+      toast(IS_COMPUTER
+        ? "Saved. Click Download on this PO once you're connected."
+        : "Saved. Tap Share on this PO once you have signal.", 4000);
       return;
     }
     var doc;
@@ -1229,6 +1258,8 @@
     catch(e){ toast("Saved. PDF could not be created."); return; }
 
     var name = poFileName(r);
+    if(IS_COMPUTER){ saveOnComputer(doc, name); return; }
+
     var file = null;
     try{ file = new File([doc.output("blob")], name, {type: "application/pdf"}); }
     catch(e){ file = null; }
@@ -1258,7 +1289,51 @@
     }
   }
 
+  // Computers: Save As window that reopens in the last folder used, so SAs
+  // pick PO Uploads once. Browsers without it get a plain download.
+  function saveOnComputer(doc, name){
+    var blob = null;
+    try{ blob = doc.output("blob"); }catch(e){ blob = null; }
+    var picking = null;
+    if(blob && window.showSaveFilePicker){
+      try{
+        picking = window.showSaveFilePicker({
+          suggestedName: name,
+          id: "po-uploads",          // Edge remembers the folder picked under this id
+          startIn: "documents",      // only used until a folder has been picked once
+          types: [{description: "PDF", accept: {"application/pdf": [".pdf"]}}]
+        });
+      }catch(e){ picking = null; }
+    }
+    if(!picking){ downloadOnComputer(doc, name); return; }
+
+    picking.then(function(handle){
+      return handle.createWritable().then(function(w){
+        return w.write(blob).then(function(){ return w.close(); });
+      }).then(function(){
+        toast("PDF saved. Make sure it's in " + UPLOAD_FOLDER + ".", 4000);
+      });
+    }).catch(function(err){
+      if(err && err.name === "AbortError") return;   // closed Save As; the PO is already in history
+      downloadOnComputer(doc, name);                  // anything else: plain download instead
+    });
+  }
+  function downloadOnComputer(doc, name){
+    try{
+      doc.save(name);
+      toast("Downloaded. Save it to " + UPLOAD_FOLDER + ".", 5000);
+    }catch(e){
+      toast("Saved. PDF could not be created.");
+    }
+  }
+
   /* ---------------- boot ---------------- */
+  if(IS_COMPUTER){
+    $("resetBtn").textContent = "Reset this computer for someone new";
+    $("counterNote").classList.add("hidden");
+    $("napaHow").textContent = "(click to fill)";
+    $("saveBtn").textContent = "Save and Download PDF";
+  }
   load();
   paintHeader();
   if(!configured()){ openSetup(); }
